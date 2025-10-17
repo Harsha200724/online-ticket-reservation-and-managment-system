@@ -1,0 +1,367 @@
+import javax.swing.*;
+import java.awt.*;
+import java.awt.event.*;
+import java.io.*;
+import java.util.*;
+
+public class TicketReservationApp extends JFrame {
+    CardLayout cardLayout;
+    JPanel mainPanel;
+
+    HashMap<String, String[]> users = new HashMap<>(); // username -> [password, phone]
+    HashMap<String, ArrayList<String>> bookingHistory = new HashMap<>(); // username -> list of bookings
+    String currentUser;
+    String currentPhone;
+
+    public TicketReservationApp() {
+        setTitle("Ticket Reservation & Management System");
+        setSize(500, 500);
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        // Load users and bookings from files
+        users = loadUsers();
+        bookingHistory = loadBookings();
+
+        cardLayout = new CardLayout();
+        mainPanel = new JPanel(cardLayout);
+
+        mainPanel.add(loginPanel(), "login");
+        mainPanel.add(registerPanel(), "register");
+        mainPanel.add(menuPanel(), "menu");
+
+        add(mainPanel);
+        setVisible(true);
+    }
+
+    // ---------- LOGIN PANEL ----------
+    private JPanel loginPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        panel.setBackground(Color.white);
+
+        JLabel title = new JLabel("Login to Book Tickets");
+        title.setFont(new Font("Arial", Font.BOLD, 20));
+
+        JLabel userLabel = new JLabel("Username:");
+        JTextField userField = new JTextField(15);
+
+        JLabel passLabel = new JLabel("Password:");
+        JPasswordField passField = new JPasswordField(15);
+
+        JButton loginBtn = new JButton("Login");
+        JButton registerBtn = new JButton("Create Account");
+
+        c.insets = new Insets(8, 8, 8, 8);
+        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
+        panel.add(title, c);
+
+        c.gridwidth = 1;
+        c.gridy++;
+        panel.add(userLabel, c);
+        c.gridx = 1;
+        panel.add(userField, c);
+
+        c.gridx = 0; c.gridy++;
+        panel.add(passLabel, c);
+        c.gridx = 1;
+        panel.add(passField, c);
+
+        c.gridx = 0; c.gridy++;
+        panel.add(loginBtn, c);
+        c.gridx = 1;
+        panel.add(registerBtn, c);
+
+        loginBtn.addActionListener(e -> {
+            String u = userField.getText();
+            String p = new String(passField.getPassword());
+            if (users.containsKey(u) && users.get(u)[0].equals(p)) {
+                currentUser = u;
+                currentPhone = users.get(u)[1];
+                bookingHistory.putIfAbsent(u, new ArrayList<>());
+                JOptionPane.showMessageDialog(this, "Welcome " + u + "!");
+                cardLayout.show(mainPanel, "menu");
+            } else {
+                JOptionPane.showMessageDialog(this, "Invalid credentials!");
+            }
+        });
+
+        registerBtn.addActionListener(e -> cardLayout.show(mainPanel, "register"));
+        return panel;
+    }
+
+    // ---------- REGISTER PANEL ----------
+    private JPanel registerPanel() {
+        JPanel panel = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        panel.setBackground(new Color(240, 255, 240));
+
+        JLabel title = new JLabel("Create Account");
+        title.setFont(new Font("Arial", Font.BOLD, 20));
+
+        JLabel userLabel = new JLabel("Username:");
+        JTextField userField = new JTextField(15);
+
+        JLabel passLabel = new JLabel("Password:");
+        JPasswordField passField = new JPasswordField(15);
+
+        JLabel phoneLabel = new JLabel("Phone (+91...)");
+        JTextField phoneField = new JTextField(15);
+
+        JButton createBtn = new JButton("Create");
+        JButton backBtn = new JButton("Back");
+
+        c.insets = new Insets(8, 8, 8, 8);
+        c.gridx = 0; c.gridy = 0; c.gridwidth = 2;
+        panel.add(title, c);
+
+        c.gridwidth = 1;
+        c.gridy++;
+        panel.add(userLabel, c);
+        c.gridx = 1;
+        panel.add(userField, c);
+
+        c.gridx = 0; c.gridy++;
+        panel.add(passLabel, c);
+        c.gridx = 1;
+        panel.add(passField, c);
+
+        c.gridx = 0; c.gridy++;
+        panel.add(phoneLabel, c);
+        c.gridx = 1;
+        panel.add(phoneField, c);
+
+        c.gridx = 0; c.gridy++;
+        panel.add(createBtn, c);
+        c.gridx = 1;
+        panel.add(backBtn, c);
+
+        createBtn.addActionListener(e -> {
+            String u = userField.getText();
+            String p = new String(passField.getPassword());
+            String ph = phoneField.getText();
+
+            if (u.isEmpty() || p.isEmpty() || ph.isEmpty()) {
+                JOptionPane.showMessageDialog(this, "All fields are required!");
+                return;
+            }
+
+            if (users.containsKey(u)) {
+                JOptionPane.showMessageDialog(this, "Username already exists!");
+            } else {
+                users.put(u, new String[]{p, ph});
+                bookingHistory.put(u, new ArrayList<>());
+                saveUsers();
+                JOptionPane.showMessageDialog(this, "Account created successfully!");
+                cardLayout.show(mainPanel, "login");
+            }
+        });
+
+        backBtn.addActionListener(e -> cardLayout.show(mainPanel, "login"));
+        return panel;
+    }
+
+    // ---------- MENU PANEL ----------
+    private JPanel menuPanel() {
+        JPanel panel = new JPanel();
+        panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
+        panel.setBackground(new Color(230, 240, 255));
+
+        JLabel title = new JLabel("Book Your Ticket");
+        title.setFont(new Font("Arial", Font.BOLD, 22));
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        JButton busBtn = new JButton("🚌 Bus Ticket");
+        JButton trainBtn = new JButton("🚆 Train Ticket");
+        JButton flightBtn = new JButton("✈ Flight Ticket");
+        JButton historyBtn = new JButton("📜 Booking History");
+        JButton logoutBtn = new JButton("Logout");
+
+        busBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        trainBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        flightBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        historyBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+        logoutBtn.setAlignmentX(Component.CENTER_ALIGNMENT);
+
+        panel.add(Box.createRigidArea(new Dimension(0, 20)));
+        panel.add(title);
+        panel.add(Box.createRigidArea(new Dimension(0, 20)));
+        panel.add(busBtn);
+        panel.add(Box.createRigidArea(new Dimension(0, 10)));
+        panel.add(trainBtn);
+        panel.add(Box.createRigidArea(new Dimension(0, 10)));
+        panel.add(flightBtn);
+        panel.add(Box.createRigidArea(new Dimension(0, 10)));
+        panel.add(historyBtn);
+        panel.add(Box.createRigidArea(new Dimension(0, 20)));
+        panel.add(logoutBtn);
+
+        ActionListener bookingHandler = e -> {
+            String type = e.getActionCommand().contains("Bus") ? "Bus" :
+                    e.getActionCommand().contains("Train") ? "Train" : "Flight";
+            bookTicket(type);
+        };
+
+        busBtn.addActionListener(bookingHandler);
+        trainBtn.addActionListener(bookingHandler);
+        flightBtn.addActionListener(bookingHandler);
+
+        historyBtn.addActionListener(e -> showBookingHistory());
+        logoutBtn.addActionListener(e -> cardLayout.show(mainPanel, "login"));
+        return panel;
+    }
+
+    // ---------- BOOKING ----------
+    private void bookTicket(String type) {
+        JTextField fromField = new JTextField();
+        JTextField toField = new JTextField();
+        JTextField dateField = new JTextField();
+        JTextField seatsField = new JTextField();
+
+        Object[] form = {
+                "From:", fromField,
+                "To:", toField,
+                "Date (DD/MM/YYYY):", dateField,
+                "No. of Seats:", seatsField
+        };
+
+        int option = JOptionPane.showConfirmDialog(this, form,
+                "Book " + type + " Ticket", JOptionPane.OK_CANCEL_OPTION);
+
+        if (option == JOptionPane.OK_OPTION) {
+            try {
+                String from = fromField.getText();
+                String to = toField.getText();
+                String date = dateField.getText();
+                int seats = Integer.parseInt(seatsField.getText());
+
+                double pricePerSeat = switch (type) {
+                    case "Bus" -> 250.0;
+                    case "Train" -> 500.0;
+                    case "Flight" -> 3500.0;
+                    default -> 0;
+                };
+                double total = seats * pricePerSeat;
+
+                String ticket = "Passenger: " + currentUser +
+                        "\nTransport: " + type +
+                        "\nFrom: " + from +
+                        "\nTo: " + to +
+                        "\nDate: " + date +
+                        "\nSeats: " + seats +
+                        "\nTotal Price: ₹" + total;
+
+                JOptionPane.showMessageDialog(this, ticket, "Ticket Details",
+                        JOptionPane.INFORMATION_MESSAGE);
+
+                // Add to booking history and save
+                bookingHistory.get(currentUser).add(ticket);
+                saveBookings();
+            } catch (NumberFormatException e) {
+                JOptionPane.showMessageDialog(this, "Invalid input for seats!");
+            }
+        }
+    }
+
+    // ---------- SHOW BOOKING HISTORY WITH DELETE ----------
+    private void showBookingHistory() {
+        ArrayList<String> history = bookingHistory.getOrDefault(currentUser, new ArrayList<>());
+        if (history.isEmpty()) {
+            JOptionPane.showMessageDialog(this, "No bookings yet.");
+            return;
+        }
+
+        String[] columns = {"Date", "Transport", "From", "To", "Seats", "Total Price"};
+        Object[][] data = new Object[history.size()][6];
+
+        for (int i = 0; i < history.size(); i++) {
+            String ticket = history.get(i);
+            String[] lines = ticket.split("\n");
+            try {
+                data[i][0] = lines[4].split(": ")[1]; // Date
+                data[i][1] = lines[1].split(": ")[1]; // Transport
+                data[i][2] = lines[2].split(": ")[1]; // From
+                data[i][3] = lines[3].split(": ")[1]; // To
+                data[i][4] = lines[5].split(": ")[1]; // Seats
+                data[i][5] = lines[6].split(": ")[1]; // Total Price
+            } catch (Exception ex) {
+                Arrays.fill(data[i], "N/A");
+            }
+        }
+
+        JTable table = new JTable(data, columns);
+        JScrollPane scrollPane = new JScrollPane(table);
+
+        int option = JOptionPane.showConfirmDialog(this, scrollPane,
+                "Booking History - " + currentUser + "\n(Select a row to delete if needed)",
+                JOptionPane.OK_CANCEL_OPTION, JOptionPane.INFORMATION_MESSAGE);
+
+        if (option == JOptionPane.OK_OPTION && table.getSelectedRow() >= 0) {
+            int row = table.getSelectedRow();
+            int confirm = JOptionPane.showConfirmDialog(this,
+                    "Delete selected booking?", "Confirm", JOptionPane.YES_NO_OPTION);
+            if (confirm == JOptionPane.YES_OPTION) {
+                history.remove(row);
+                saveBookings();
+                JOptionPane.showMessageDialog(this, "Booking deleted successfully!");
+            }
+        }
+    }
+
+    // ---------- SAVE & LOAD USERS ----------
+    private void saveUsers() {
+        try (PrintWriter pw = new PrintWriter("users.txt")) {
+            for (Map.Entry<String, String[]> entry : users.entrySet()) {
+                pw.println(entry.getKey() + "," + entry.getValue()[0] + "," + entry.getValue()[1]);
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private HashMap<String, String[]> loadUsers() {
+        HashMap<String, String[]> map = new HashMap<>();
+        try (Scanner sc = new Scanner(new File("users.txt"))) {
+            while (sc.hasNextLine()) {
+                String[] parts = sc.nextLine().split(",");
+                if (parts.length == 3)
+                    map.put(parts[0], new String[]{parts[1], parts[2]});
+            }
+        } catch (Exception ignored) {}
+        return map;
+    }
+
+    // ---------- SAVE & LOAD BOOKINGS ----------
+    private void saveBookings() {
+        try (PrintWriter pw = new PrintWriter("bookings.txt")) {
+            for (Map.Entry<String, ArrayList<String>> entry : bookingHistory.entrySet()) {
+                for (String ticket : entry.getValue()) {
+                    pw.println(entry.getKey() + "|" + ticket.replace("\n", "\\n"));
+                }
+            }
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
+
+    private HashMap<String, ArrayList<String>> loadBookings() {
+        HashMap<String, ArrayList<String>> map = new HashMap<>();
+        try (Scanner sc = new Scanner(new File("bookings.txt"))) {
+            while (sc.hasNextLine()) {
+                String[] parts = sc.nextLine().split("\\|", 2);
+                if (parts.length == 2) {
+                    String user = parts[0];
+                    String ticket = parts[1].replace("\\n", "\n");
+                    map.putIfAbsent(user, new ArrayList<>());
+                    map.get(user).add(ticket);
+                }
+            }
+        } catch (Exception ignored) {}
+        return map;
+    }
+
+    // ---------- MAIN ----------
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(TicketReservationApp::new);
+    }
+}
